@@ -201,6 +201,12 @@ import {
 `escape_sequence` を `:override t` で先に塗っていると、`char_literal` / `byte_literal` 全体を後の feature で塗るルールは range の一部に face があるため `:override nil` でスキップされる。`b'\\xff'` では `b'` まで無色になる。
 → `char_literal` / `byte_literal` / `byte_escape_literal` は `escape_sequence` より先に評価される `string` feature 側で塗り、escape だけを後から上書きする。
 
+**ラベルが文字列 face に埋もれる**:
+`moon.pkg` の `"is-main": true` のような key は、先に `string` feature で文字列として塗られる。key を値と区別したい場合は `label` feature に `:override t` を付ける。
+
+**閉じ忘れ文字列は `(ERROR)` ノードにならないことがある**:
+`let x = "abc` のような missing token では、親の `string_literal` が `has-error` になるだけで `(ERROR)` ノードが現れないことがある。`(ERROR)` だけでなく、`string_literal` を capture して `treesit-node-check NODE 'has-error` を見る関数を font-lock に渡すと警告色を付けられる。error feature 自体にも `:override t` が必要（error range に keyword/number などが含まれると、`:override nil` では全体がスキップされる）。
+
 ---
 
 ## MoonBit ノード型メモ
