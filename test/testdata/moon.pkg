@@ -16,7 +16,7 @@ warnings = "+unused_value-deprecated"
 options(
 // <- font-lock-function-call-face
   "is-main": true,
-  //^^^^^^^ font-lock-string-face
+  //^^^^^^^ font-lock-constant-face
   //         ^^^^ font-lock-constant-face
   supported_targets: ["native"],
 //^^^^^^^^^^^^^^^^^ font-lock-constant-face

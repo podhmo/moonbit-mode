@@ -283,6 +283,7 @@
 
    :language 'moonbit
    :feature 'label
+   :override t
    '((loop_label) @font-lock-constant-face
      ("break" (label) @font-lock-constant-face)
      ("continue" (label) @font-lock-constant-face)
