@@ -91,6 +91,14 @@
     "..<" "..=" "..<=" "..>" "..>=" ">.." ">=..")
   "MoonBit operators.")
 
+(defun moonbit-mode--fontify-parse-error (node override start end &rest _)
+  "Fontify NODE as a parse error when its subtree contains one."
+  (when (treesit-node-check node 'has-error)
+    (treesit-fontify-with-override
+     (max (treesit-node-start node) start)
+     (min (treesit-node-end node) end)
+     'font-lock-warning-face override)))
+
 (defun moonbit-mode--font-lock-settings ()
   "Return tree-sitter font-lock settings for MoonBit."
   (treesit-font-lock-rules
@@ -323,7 +331,9 @@
 
    :language 'moonbit
    :feature 'error
-   '((ERROR) @font-lock-warning-face)))
+   :override t
+   '((ERROR) @font-lock-warning-face
+     (string_literal) @moonbit-mode--fontify-parse-error)))
 
 ;;; Imenu
 

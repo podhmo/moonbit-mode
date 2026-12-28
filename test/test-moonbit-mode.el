@@ -84,6 +84,14 @@
     (moonbit-mode-test--example "font-lock-latest.mbt")
     'moonbit-mode)))
 
+(ert-deftest moonbit-mode-font-lock-error ()
+  "Validate ert-font-lock annotations in font-lock-error.mbt."
+  (skip-unless (treesit-ready-p 'moonbit t))
+  (moonbit-mode-test--with-level4
+   (ert-font-lock-test-file
+    (moonbit-mode-test--example "font-lock-error.mbt")
+    'moonbit-mode)))
+
 (ert-deftest moonbit-mode-font-lock-mbti ()
   "Validate ert-font-lock annotations in font-lock.mbti."
   (skip-unless (treesit-ready-p 'moonbit t))
