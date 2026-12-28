@@ -30,6 +30,20 @@ moonbit-mode.el の実装にあたって調査で判明した事項をまとめ�
 | `test/corpus/mbti.txt` | .mbti フォーマットのテストコーパス |
 | `test/corpus/package.txt` | moon.pkg フォーマットのテストコーパス |
 
+### 2026-12 時点の構文追加
+
+`moonbitlang/tree-sitter-moonbit` の 2026-12-23 時点（`6cf40c4`）では、初期実装時に無かった以下の構文・ノードが `queries/highlights.scm` で扱われている。
+
+- 型・宣言: `extenum`, `enumview`, `extend`, `declare`, `fnalias`
+- 制御・証明: `var`, `guard!`, `errdefer`, `lexscan`, `lexmatch?`, `where`, `proof_assert`, `proof_let`, `∀`, `∃`
+- 例外・効果: `try!`, `try?`, `nocancel`
+- 演算子: `=~`, `→`, `<|`, `<+`, `<?`, `>..`, `>=..`
+- リテラル: `byte_literal`, `byte_escape_literal`, iterator literal の `[| ... |]`
+- 定義ノード: `extenum_definition`, `extenum_extension`, `enumview_definition`, `struct_constructor_declaration`, `trait_method_extension`, `function_alias_targets`
+- multiline string は `multiline_string_literal` 全体ではなく、`multiline_string_fragment` / `multiline_interpolation_fragment` / `multiline_language_content` 単位で色付けする構成になっている
+
+Emacs 側の face 名は tree-sitter の capture 名と完全には対応しないため、`@constructor` は `font-lock-type-face`、`@label` は `font-lock-constant-face`、`@string.regexp` は `font-lock-string-face` に寄せている。
+
 ---
 
 ## ファイルフォーマット別の特徴
@@ -182,6 +196,16 @@ import {
 **attribute 内の文字列 face が attribute face を妨げる**:
 `string` feature（level 2）が `attribute` 内の文字列に face を設定した後、`attribute` feature（level 3）が `(attribute) @preprocessor-face` で全体を塗ろうとしても `:override nil` だとスキップされる。
 → attribute ルールに **`:override 'keep'`** を指定する（face がない箇所だけを塗る）。
+
+**escape を含む文字リテラル全体が無色になる**:
+`escape_sequence` を `:override t` で先に塗っていると、`char_literal` / `byte_literal` 全体を後の feature で塗るルールは range の一部に face があるため `:override nil` でスキップされる。`b'\\xff'` では `b'` まで無色になる。
+→ `char_literal` / `byte_literal` / `byte_escape_literal` は `escape_sequence` より先に評価される `string` feature 側で塗り、escape だけを後から上書きする。
+
+**ラベルが文字列 face に埋もれる**:
+`moon.pkg` の `"is-main": true` のような key は、先に `string` feature で文字列として塗られる。key を値と区別したい場合は `label` feature に `:override t` を付ける。
+
+**閉じ忘れ文字列は `(ERROR)` ノードにならないことがある**:
+`let x = "abc` のような missing token では、親の `string_literal` が `has-error` になるだけで `(ERROR)` ノードが現れないことがある。`(ERROR)` だけでなく、`string_literal` を capture して `treesit-node-check NODE 'has-error` を見る関数を font-lock に渡すと警告色を付けられる。error feature 自体にも `:override t` が必要（error range に keyword/number などが含まれると、`:override nil` では全体がスキップされる）。
 
 ---
 

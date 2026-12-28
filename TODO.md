@@ -15,3 +15,5 @@ spec.md をもとにした実装タスク一覧。
     - [X] テストの実行方法 (via docs/ja/testing.md)
 - [ ] インデント `treesit-simple-indent-rules` の実装
      - ブロック / match / if-else / 引数リスト等 (正確に調べてから実装する)
+- [ ] `tree-sitter-moonbit` の複数 grammar への追随
+     - 2026-12 時点の upstream には `moonbit` 本体のほか `moonbit_mbtp` (`.mbtp`) と `moonbit_quotation` がある。現行 mode は `moonbit` のみを対象にしている。

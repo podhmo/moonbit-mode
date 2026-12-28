@@ -49,22 +49,25 @@
 ;;; Font-lock
 
 (defvar moonbit-mode--keywords-type
-  '("struct" "enum" "type" "trait" "typealias" "traitalias" "suberror")
+  '("struct" "enum" "extenum" "enumview" "type" "trait"
+    "typealias" "traitalias" "suberror")
   "MoonBit type definition keywords.")
 
 (defvar moonbit-mode--keywords-fn
-  '("fn" "test" "impl" "fnalias")
+  '("fn" "test" "impl" "fnalias" "extend")
   "MoonBit function/impl keywords.")
 
 (defvar moonbit-mode--keywords-modifier
-  '("pub" "priv" "readonly" "all" "open" "extern")
+  '("pub" "priv" "readonly" "all" "open" "extern" "declare")
   "MoonBit visibility/modifier keywords.")
 
 (defvar moonbit-mode--keywords-control
   '("if" "else" "match" "while" "loop" "for" "in" "break" "continue"
-    "return" "as" "is" "guard" "with" "let" "letrec" "and" "const"
-    "derive" "async" "defer" "package" "import" "using"
-    "try" "catch" "raise" "noraise" "nobreak" "longest" "lexmatch")
+    "return" "as" "is" "guard" "guard!" "with" "let" "var" "letrec"
+    "and" "const" "derive" "async" "defer" "errdefer" "package" "import"
+    "using" "where" "first" "longest" "lexmatch" "lexmatch?" "lexscan"
+    "try" "try!" "try?" "catch" "raise" "noraise" "nocancel" "nobreak"
+    "proof_assert" "proof_let" "∀" "∃")
   "MoonBit control flow and binding keywords.")
 
 (defvar moonbit-mode--builtin-types
@@ -80,13 +83,21 @@
   '("+" "-" "*" "/" "%"
     "<<" ">>" "|" "&" "^"
     "=" "+=" "-=" "*=" "/=" "%="
-    "<" ">" ">=" "<=" "==" "!="
-    "&&" "||"
-    "|>"
+    "<" ">" ">=" "<=" "==" "!=" "=~"
+    "&&" "||" "→"
+    "|>" "<|" "<+" "<?"
     "=>" "->"
     "!" "!!" "?"
-    "..<" "..=" "..<=" "..>" "..>=")
+    "..<" "..=" "..<=" "..>" "..>=" ">.." ">=..")
   "MoonBit operators.")
+
+(defun moonbit-mode--fontify-parse-error (node override start end &rest _)
+  "Fontify NODE as a parse error when its subtree contains one."
+  (when (treesit-node-check node 'has-error)
+    (treesit-fontify-with-override
+     (max (treesit-node-start node) start)
+     (min (treesit-node-end node) end)
+     'font-lock-warning-face override)))
 
 (defun moonbit-mode--font-lock-settings ()
   "Return tree-sitter font-lock settings for MoonBit."
@@ -96,7 +107,7 @@
 
    :language 'moonbit
    :feature 'comment
-   '([(comment) (block_comment)] @font-lock-comment-face)
+   '([(comment) (block_comment) (multiline_language_directive)] @font-lock-comment-face)
 
    :language 'moonbit
    :feature 'definition
@@ -116,15 +127,31 @@
       (function_identifier (lowercase_identifier) @font-lock-function-name-face))
      ;; Test definitions
      (test_definition (string_literal) @font-lock-function-name-face)
+     ;; Struct constructors and aliases
+     (struct_constructor_declaration (lowercase_identifier) @font-lock-function-name-face)
+     (enumview_definition name: (lowercase_identifier) @font-lock-function-name-face)
+     (function_alias_targets (lowercase_identifier) @font-lock-function-name-face)
+     (function_alias_targets (dot_lowercase_identifier) @font-lock-function-name-face)
+     (function_alias_target  (lowercase_identifier) @font-lock-function-name-face)
+     ;; Extended trait methods
+     (trait_method_extension (extended_method) @font-lock-function-name-face)
      ;; Type/struct/enum/trait definitions
      (struct_definition      (identifier) @font-lock-type-face)
      (tuple_struct_definition (identifier) @font-lock-type-face)
      (enum_definition        (identifier) @font-lock-type-face)
+     (extenum_definition     (identifier) @font-lock-type-face)
+     (enumview_definition    (identifier) @font-lock-type-face)
      (trait_definition       (identifier) @font-lock-type-face)
      (type_definition        (identifier) @font-lock-type-face)
      (error_type_definition  (identifier) @font-lock-type-face)
-     (type_alias_definition  (type_alias_targets  (identifier) @font-lock-type-face))
-     (trait_alias_definition (trait_alias_targets (identifier) @font-lock-type-face))
+     (type_alias_targets  (identifier) @font-lock-type-face)
+     (type_alias_targets  (dot_identifier) @font-lock-type-face)
+     (type_alias_target   (identifier) @font-lock-type-face)
+     (trait_alias_targets (identifier) @font-lock-type-face)
+     (trait_alias_targets (dot_identifier) @font-lock-type-face)
+     (trait_alias_target  (identifier) @font-lock-type-face)
+     (extenum_extension (identifier) @font-lock-type-face)
+     (extenum_extension (dot_uppercase_identifier) @font-lock-type-face)
      ;; Const definitions
      (const_definition (uppercase_identifier) @font-lock-constant-face))
 
@@ -137,18 +164,26 @@
      [,@moonbit-mode--keywords-modifier] @font-lock-keyword-face
      [,@moonbit-mode--keywords-control]  @font-lock-keyword-face
      [(mutability)]                          @font-lock-keyword-face
+     ;; Contextual lexscan mode names
+     ((lexscan_expression "with" (lowercase_identifier) @font-lock-keyword-face)
+      (:match "\\`\\(?:first\\|longest\\)\\'" @font-lock-keyword-face))
      ;; Identifiers used as keywords (defer, recur, etc.)
      ((lowercase_identifier) @font-lock-keyword-face
-      (:match "\\`\\(?:import\\|using\\|defer\\|lexmatch\\|recur\\)\\'"
+      (:match "\\`\\(?:import\\|using\\|proof_assert\\|proof_let\\|defer\\|lexmatch\\|recur\\|except\\)\\'"
               @font-lock-keyword-face)))
 
    :language 'moonbit
    :feature 'string
    '([(string_literal)
-      (multiline_string_literal)
       (string_interpolation)
       (bytes_literal)
-      (regex_literal)]
+      (regex_literal)
+      (char_literal)
+      (byte_literal)
+      (byte_escape_literal)
+      (multiline_string_fragment)
+      (multiline_interpolation_fragment)
+      (multiline_language_content)]
      @font-lock-string-face)
 
    :language 'moonbit
@@ -187,19 +222,21 @@
    :feature 'constant
    '(;; Boolean literals
      (boolean_literal) @font-lock-constant-face
-     ;; Enum constructors
-     (enum_constructor) @font-lock-type-face
+     ;; Enum and bitstring constructors
+     (enum_constructor (uppercase_identifier) @font-lock-type-face)
+     (bitstring_constructor) @font-lock-type-face
      ;; Constructor expressions (UpperCase)
      (constructor_expression (uppercase_identifier) @font-lock-type-face)
      (constructor_expression (dot_uppercase_identifier) @font-lock-type-face)
      ;; SCREAMING_SNAKE_CASE identifiers as constants
      ((constructor_expression (uppercase_identifier) @font-lock-constant-face)
-      (:match "\\`[A-Z][A-Z_0-9]+\\'" @font-lock-constant-face)))
+      (:match "\\`[A-Z][A-Z_0-9]+\\'" @font-lock-constant-face))
+     ((constructor_expression (dot_uppercase_identifier) @font-lock-constant-face)
+      (:match "\\`\\.[A-Z][A-Z_0-9]+\\'" @font-lock-constant-face)))
 
    :language 'moonbit
    :feature 'number
-   '([(integer_literal) (float_literal) (double_literal)] @font-lock-number-face
-     (char_literal) @font-lock-string-face)
+   '([(integer_literal) (float_literal) (double_literal)] @font-lock-number-face)
 
    :language 'moonbit
    :feature 'attribute
@@ -212,8 +249,20 @@
      (value_definition       (lowercase_identifier) @font-lock-variable-name-face)
      (let_expression         (lowercase_identifier) @font-lock-variable-name-face)
      (let_mut_expression     (lowercase_identifier) @font-lock-variable-name-face)
+     (proof_let_expression   (lowercase_identifier) @font-lock-variable-name-face)
      (for_in_expression "for" (lowercase_identifier) @font-lock-variable-name-face "in")
      (for_binder             (lowercase_identifier) @font-lock-variable-name-face)
+     (quantifier_expression name: (lowercase_identifier) @font-lock-variable-name-face)
+     ;; Pattern bindings
+     (tuple_pattern (lowercase_identifier) @font-lock-variable-name-face)
+     (case_clause (lowercase_identifier) @font-lock-variable-name-face "=>")
+     (matrix_case_clause (lowercase_identifier) @font-lock-variable-name-face "=>")
+     (lexmatch_simple_pattern (lowercase_identifier) @font-lock-variable-name-face)
+     (lexmatch_as_pattern (lowercase_identifier) @font-lock-variable-name-face)
+     (regex_as_pattern (identifier (lowercase_identifier) @font-lock-variable-name-face))
+     (lexscan_case_pattern (lowercase_identifier) @font-lock-variable-name-face)
+     (regex_match_binding (identifier (lowercase_identifier) @font-lock-variable-name-face))
+     (regex_match_binding (label (lowercase_identifier) @font-lock-variable-name-face))
      ;; Parameters
      (positional_parameter   (lowercase_identifier) @font-lock-variable-name-face)
      (labelled_parameter
@@ -222,13 +271,34 @@
       (optional_label (lowercase_identifier) @font-lock-variable-name-face))
      (optional_parameter_with_default
       (label (lowercase_identifier) @font-lock-variable-name-face))
-     ;; Struct fields (declarations)
+     (optional_parameter_with_default
+      (optional_label (lowercase_identifier) @font-lock-variable-name-face))
+     ;; Struct fields (declarations, construction, and patterns)
      (struct_field_declaration (lowercase_identifier) @font-lock-property-name-face)
+     (struct_expression (labeled_expression (lowercase_identifier) @font-lock-property-name-face))
+     (struct_expression (labeled_expression_pun (lowercase_identifier) @font-lock-property-name-face))
+     (struct_field_expression (labeled_expression (lowercase_identifier) @font-lock-property-name-face))
+     (struct_field_expression (labeled_expression_pun (lowercase_identifier) @font-lock-property-name-face))
+     (struct_pattern (struct_field_pattern (labeled_pattern (lowercase_identifier) @font-lock-property-name-face)))
+     (struct_pattern (struct_field_pattern (labeled_pattern_pun (lowercase_identifier) @font-lock-property-name-face)))
      ;; Field access
      (access_expression
       (accessor (dot_identifier) @font-lock-property-use-face))
-     ;; Package identifiers
+     ;; moon.pkg assignment names and package identifiers
+     (package_assignment_statement
+      name: (package_statement_identifier) @font-lock-variable-name-face)
      (package_identifier) @font-lock-constant-face)
+
+   :language 'moonbit
+   :feature 'label
+   :override t
+   '((loop_label) @font-lock-constant-face
+     ("break" (label) @font-lock-constant-face)
+     ("continue" (label) @font-lock-constant-face)
+     (where_clause_field (lowercase_identifier) @font-lock-constant-face)
+     (package_argument label: (package_statement_identifier) @font-lock-constant-face)
+     (package_argument label: (string_literal) @font-lock-constant-face)
+     (package_map_entry key: (string_literal) @font-lock-constant-face))
 
    ;; ── Level 4: function, operator, bracket, delimiter ─────────────
 
@@ -241,7 +311,11 @@
       (qualified_identifier (dot_lowercase_identifier) @font-lock-function-call-face))
      ;; Method calls
      (method_expression     (lowercase_identifier) @font-lock-function-call-face)
-     (dot_apply_expression  (dot_identifier) @font-lock-function-call-face))
+     (dot_apply_expression  (dot_identifier) @font-lock-function-call-face)
+     (dot_dot_apply_expression (dot_dot_identifier) @font-lock-function-call-face)
+     ;; moon.pkg apply statements
+     (package_apply_statement
+      name: (package_statement_identifier) @font-lock-function-call-face))
 
    :language 'moonbit
    :feature 'operator
@@ -249,11 +323,17 @@
 
    :language 'moonbit
    :feature 'bracket
-   '((["(" ")" "[" "]" "{" "}"]) @font-lock-bracket-face)
+   '((["(" ")" "[" "]" "{" "}" "[|" "|]"]) @font-lock-bracket-face)
 
    :language 'moonbit
    :feature 'delimiter
-   '((["," ";" ":" "::" "." ".."]) @font-lock-delimiter-face)))
+   '((["," ";" ":" "::" "." ".."]) @font-lock-delimiter-face)
+
+   :language 'moonbit
+   :feature 'error
+   :override t
+   '((ERROR) @font-lock-warning-face
+     (string_literal) @moonbit-mode--fontify-parse-error)))
 
 ;;; Imenu
 
@@ -536,8 +616,8 @@ Add (moonbit \"https://github.com/moonbitlang/tree-sitter-moonbit\") to\n\
     (setq-local treesit-font-lock-feature-list
                 '((comment definition)
                   (keyword string)
-                  (type constant number attribute variable)
-                  (function operator bracket delimiter)))
+                  (type constant number attribute variable label)
+                  (function operator bracket delimiter error)))
 
     ;; Imenu
     (setq-local treesit-defun-name-function #'moonbit--treesit-defun-name)

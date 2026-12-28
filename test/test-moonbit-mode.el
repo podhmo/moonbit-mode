@@ -65,6 +65,33 @@
     (moonbit-mode-test--example "font-lock.mbt")
     'moonbit-mode)))
 
+(ert-deftest moonbit-mode-latest-syntax-parses-without-error ()
+  "Parse font-lock-latest.mbt without tree-sitter syntax errors."
+  (skip-unless (treesit-ready-p 'moonbit t))
+  (let ((buf (find-file-noselect
+              (moonbit-mode-test--example "font-lock-latest.mbt"))))
+    (unwind-protect
+        (with-current-buffer buf
+          (should (null (treesit-node-check
+                         (treesit-buffer-root-node) 'has-error))))
+      (kill-buffer buf))))
+
+(ert-deftest moonbit-mode-font-lock-latest ()
+  "Validate ert-font-lock annotations in font-lock-latest.mbt."
+  (skip-unless (treesit-ready-p 'moonbit t))
+  (moonbit-mode-test--with-level4
+   (ert-font-lock-test-file
+    (moonbit-mode-test--example "font-lock-latest.mbt")
+    'moonbit-mode)))
+
+(ert-deftest moonbit-mode-font-lock-error ()
+  "Validate ert-font-lock annotations in font-lock-error.mbt."
+  (skip-unless (treesit-ready-p 'moonbit t))
+  (moonbit-mode-test--with-level4
+   (ert-font-lock-test-file
+    (moonbit-mode-test--example "font-lock-error.mbt")
+    'moonbit-mode)))
+
 (ert-deftest moonbit-mode-font-lock-mbti ()
   "Validate ert-font-lock annotations in font-lock.mbti."
   (skip-unless (treesit-ready-p 'moonbit t))
